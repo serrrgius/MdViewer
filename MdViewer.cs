@@ -468,12 +468,17 @@ static class MdViewer
             ping.Dispose();
             return;
         }
-        Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location,
-            "/watch \"" + mdPath + "\"") { UseShellExecute = false, CreateNoWindow = true });
+        // Рабочая папка — папка программы, а не файла: иначе Windows держит папку файла
+        // открытой, пока жив наблюдатель, и её нельзя переименовать или перенести
+        string exe = Assembly.GetExecutingAssembly().Location;
+        Process.Start(new ProcessStartInfo(exe, "/watch \"" + mdPath + "\"")
+            { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(exe) });
     }
 
     static int Watch(string mdPath)
     {
+        // Подстраховка для старых запусков: не держим папку файла открытой
+        Environment.CurrentDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
         string id = FileId(mdPath);
         bool createdNew;
         using (var ping = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\" + AppName + "-ping-" + id, out createdNew))
