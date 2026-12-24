@@ -40,6 +40,17 @@ static class MdViewer
 
     static string OutDir = Path.Combine(Path.GetTempPath(), AppName);
 
+    // UI language follows the Windows UI language: Russian -> ru, everything else -> en
+    static bool Ru
+    {
+        get
+        {
+            try { return System.Globalization.CultureInfo.CurrentUICulture.Name.StartsWith("ru", StringComparison.OrdinalIgnoreCase); }
+            catch { return false; }
+        }
+    }
+    static string T(string en, string ru) { return Ru ? ru : en; }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -50,8 +61,9 @@ static class MdViewer
             int running = Process.GetProcessesByName(AppName).Length;
             if (running > MaxProcesses)
             {
-                LogMessage("Запущено уже " + running + " процессов " + AppName + " — похоже на самозапуск по кругу, " +
-                    "выходим. Аргументы: " + string.Join(" ", args));
+                LogMessage(T(running + " " + AppName + " processes already running - looks like a restart loop, exiting. Args: ",
+                    "Запущено уже " + running + " процессов " + AppName + " - похоже на самозапуск по кругу, выходим. Аргументы: ") +
+                    string.Join(" ", args));
                 return 1;
             }
 
@@ -79,7 +91,8 @@ static class MdViewer
             {
                 // Первый запуск на этом компьютере — предлагаем связать .md с программой
                 if (registered == null &&
-                    MessageBox.Show("MdViewer ещё не связан с файлами .md на этом компьютере.\n\nСвязать сейчас?",
+                    MessageBox.Show(T("MdViewer is not yet linked to .md files on this computer.\n\nLink now?",
+                        "MdViewer ещё не связан с файлами .md на этом компьютере.\n\nСвязать сейчас?"),
                         AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     Register(false);
                 mdPath = AskFile();
@@ -98,7 +111,7 @@ static class MdViewer
 
             if (!File.Exists(mdPath))
             {
-                ShowError("Файл не найден:\n" + mdPath);
+                ShowError(T("File not found:\n", "Файл не найден:\n") + mdPath);
                 return 1;
             }
 
@@ -106,10 +119,11 @@ static class MdViewer
             // значит .html по ошибке связан с MdViewer, и так начинается бесконечный круг
             if (IsHtml(mdPath) || IsInOutDir(mdPath))
             {
-                LogMessage("Отказ открывать не-Markdown файл: " + mdPath);
-                ShowError("MdViewer показывает только Markdown, а ему передали страницу:\n" + mdPath + "\n\n" +
-                    "Похоже, файлы .html открываются через MdViewer. Верните их браузеру: " +
-                    "Параметры → Приложения → Приложения по умолчанию → .html.");
+                LogMessage(T("Refusing to open non-Markdown file: ", "Отказ открывать не-Markdown файл: ") + mdPath);
+                ShowError(T("MdViewer shows only Markdown, but was given a page:\n", "MdViewer показывает только Markdown, а ему передали страницу:\n") +
+                    mdPath + "\n\n" +
+                    T("Looks like .html files open through MdViewer. Give them back to the browser: Settings -> Apps -> Default apps -> .html.",
+                    "Похоже, файлы .html открываются через MdViewer. Верните их браузеру: Параметры -> Приложения -> Приложения по умолчанию -> .html."));
                 return 1;
             }
 
@@ -468,7 +482,7 @@ static class MdViewer
             // Пункт в контекстном меню — работает, даже если потом .md заберёт другая программа
             using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Classes\SystemFileAssociations\" + ext + @"\shell\" + AppName))
             {
-                k.SetValue("", "Открыть в MdViewer");
+                k.SetValue("", T("Open in MdViewer", "Открыть в MdViewer"));
                 k.SetValue("Icon", "\"" + exe + "\",0");
                 k.CreateSubKey("command").SetValue("", cmd);
             }
@@ -477,7 +491,7 @@ static class MdViewer
         // Чтобы программа была в списке «Открыть с помощью → Выбрать другое приложение»
         using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Classes\Applications\" + Path.GetFileName(exe)))
         {
-            k.SetValue("FriendlyAppName", "MdViewer — просмотр Markdown");
+            k.SetValue("FriendlyAppName", T("MdViewer - Markdown viewer", "MdViewer - просмотр Markdown"));
             k.CreateSubKey("DefaultIcon").SetValue("", "\"" + exe + "\",0");
             k.CreateSubKey(@"shell\open\command").SetValue("", cmd);
             using (var t = k.CreateSubKey("SupportedTypes"))
@@ -494,11 +508,14 @@ static class MdViewer
 
         SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
         // Windows 10/11 не даёт программам самим назначать себя «по умолчанию» — это делает пользователь
-        if (!quiet) MessageBox.Show("MdViewer зарегистрирован.\n\n" +
-            "Чтобы .md открывались двойным кликом: правый клик по файлу → «Открыть с помощью» → " +
-            "«Выбрать другое приложение» → MdViewer → «Всегда».\n\n" +
-            "А ещё в контекстном меню появился пункт «Открыть в MdViewer» " +
-            "(в Windows 11 — под «Показать дополнительные параметры»).",
+        if (!quiet) MessageBox.Show(T("MdViewer registered.\n\n" +
+            "To open .md files with a double-click: right-click a file -> Open with -> Choose another app -> MdViewer -> Always.\n\n" +
+            "There is also an Open in MdViewer item in the context menu (in Windows 11 - under Show more options).",
+            "MdViewer зарегистрирован.\n\n" +
+            "Чтобы .md открывались двойным кликом: правый клик по файлу -> Открыть с помощью -> " +
+            "Выбрать другое приложение -> MdViewer -> Всегда.\n\n" +
+            "А ещё в контекстном меню появился пункт Открыть в MdViewer " +
+            "(в Windows 11 - под Показать дополнительные параметры)."),
             AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
         return 0;
     }
@@ -521,7 +538,7 @@ static class MdViewer
             }
         }
         SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
-        if (!quiet) MessageBox.Show("Связь с файлами .md удалена.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        if (!quiet) MessageBox.Show(T("Link to .md files removed.", "Связь с файлами .md удалена."), AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
         return 0;
     }
 
@@ -541,16 +558,17 @@ static class MdViewer
     static int Check(bool quiet)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("Программа: " + ExePath);
+        sb.AppendLine(T("Program: ", "Программа: ") + ExePath);
         using (var nt = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
-            sb.AppendLine("Windows, сборка " + (nt == null ? "?" : nt.GetValue("CurrentBuild") + " " + nt.GetValue("DisplayVersion")) +
+            sb.AppendLine(T("Windows build ", "Windows, сборка ") + (nt == null ? "?" : nt.GetValue("CurrentBuild") + " " + nt.GetValue("DisplayVersion")) +
                 ", .NET " + Environment.Version);
         sb.AppendLine();
 
         string pandoc = FindPandoc();
         if (pandoc == null)
         {
-            sb.AppendLine("✗ Pandoc не найден. Установите его или положите pandoc.exe рядом с MdViewer.exe.");
+            sb.AppendLine(T("✗ Pandoc not found. Install it or put pandoc.exe next to MdViewer.exe.",
+                "✗ Pandoc не найден. Установите его или положите pandoc.exe рядом с MdViewer.exe."));
         }
         else
         {
@@ -560,15 +578,16 @@ static class MdViewer
             sb.AppendLine("   " + (ver.Split('\n')[0].Trim()));
             var vm = Regex.Match(ver, @"pandoc\s+(\d+)\.(\d+)");
             if (vm.Success && (int.Parse(vm.Groups[1].Value) < 3 || (int.Parse(vm.Groups[1].Value) == 3 && int.Parse(vm.Groups[2].Value) < 8)))
-                sb.AppendLine("   ⚠ Версия pandoc ниже 3.8: используется --no-highlight (старый синтаксис), всё равно работает.");
+                sb.AppendLine(T("   ⚠ Pandoc version below 3.8: --no-highlight fallback is used, still works.",
+                    "   ⚠ Версия pandoc ниже 3.8: используется --no-highlight (старый синтаксис), всё равно работает."));
             try
             {
-                RunPandoc("# Проверка\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```bsl\nСообщить(1);\n```\n");
-                sb.AppendLine("✓ Пробная конвертация прошла");
+                RunPandoc("# Check\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```bsl\nСообщить(1);\n```\n");
+                sb.AppendLine(T("✓ Test conversion passed", "✓ Пробная конвертация прошла"));
             }
             catch (Exception ex)
             {
-                sb.AppendLine("✗ Пробная конвертация: " + ex.Message);
+                sb.AppendLine(T("✗ Test conversion: ", "✗ Пробная конвертация: ") + ex.Message);
             }
         }
 
@@ -578,35 +597,37 @@ static class MdViewer
             string probe = Path.Combine(OutDir, "probe.tmp");
             File.WriteAllText(probe, "ok");
             File.Delete(probe);
-            sb.AppendLine("✓ Папка для страниц: " + OutDir);
+            sb.AppendLine(T("✓ Pages folder: ", "✓ Папка для страниц: ") + OutDir);
         }
         catch (Exception ex)
         {
-            sb.AppendLine("✗ Не удаётся писать в " + OutDir + ": " + ex.Message);
+            sb.AppendLine(T("✗ Cannot write to ", "✗ Не удаётся писать в ") + OutDir + ": " + ex.Message);
         }
 
         sb.AppendLine();
         string reg = RegisteredExe();
-        if (reg == null) sb.AppendLine("✗ Не зарегистрирован — запустите MdViewer.exe /register");
-        else if (!SamePath(reg, ExePath)) sb.AppendLine("✗ В реестре другой путь: " + reg + " (исправится при следующем запуске)");
-        else sb.AppendLine("✓ Зарегистрирован в Windows");
+        if (reg == null) sb.AppendLine(T("✗ Not registered - run MdViewer.exe /register", "✗ Не зарегистрирован - запустите MdViewer.exe /register"));
+        else if (!SamePath(reg, ExePath)) sb.AppendLine(T("✗ Different path in registry: ", "✗ В реестре другой путь: ") + reg + T(" (will be fixed on next launch)", " (исправится при следующем запуске)"));
+        else sb.AppendLine(T("✓ Registered in Windows", "✓ Зарегистрирован в Windows"));
 
         string opener = AssocString(4 /* ASSOCSTR_FRIENDLYAPPNAME */, ".md");
         bool isOurs = RegisteredDefault();
-        sb.AppendLine((isOurs ? "✓" : "✗") + " Двойной клик по .md открывает: " + (opener ?? "не задано") +
-            (isOurs ? "" : "\n   → ПКМ по .md → «Открыть с помощью» → «Выбрать другое приложение» → MdViewer → «Всегда»"));
+        sb.AppendLine((isOurs ? "✓" : "✗") + T(" Double-click on .md opens: ", " Двойной клик по .md открывает: ") + (opener ?? T("not set", "не задано")) +
+            (isOurs ? "" : T("\n   -> Right-click .md -> Open with -> Choose another app -> MdViewer -> Always",
+                "\n   -> ПКМ по .md -> Открыть с помощью -> Выбрать другое приложение -> MdViewer -> Всегда")));
 
         string browser = AssocString(1, "https");
         string browserExe, unused;
         bool browserOk = browser != null && SplitCommand(browser, "about:blank", out browserExe, out unused) &&
                          !SamePath(browserExe, ExePath);
-        sb.AppendLine((browserOk ? "✓ Браузер: " + AssocString(4, "https") : "✗ Браузер по умолчанию не найден") +
-            (browserOk ? "" : "\n   → Параметры → Приложения → Приложения по умолчанию → выбрать браузер"));
+        sb.AppendLine((browserOk ? T("✓ Browser: ", "✓ Браузер: ") + AssocString(4, "https") : T("✗ Default browser not found", "✗ Браузер по умолчанию не найден")) +
+            (browserOk ? "" : T("\n   -> Settings -> Apps -> Default apps -> pick a browser",
+                "\n   -> Параметры -> Приложения -> Приложения по умолчанию -> выбрать браузер")));
 
         string htmlCmd = AssocString(1, ".html");
         if (htmlCmd != null && htmlCmd.IndexOf(ExePath, StringComparison.OrdinalIgnoreCase) >= 0)
-            sb.AppendLine("✗ Файлы .html открываются через MdViewer — так быть не должно\n" +
-                "   → Параметры → Приложения → Приложения по умолчанию → .html → браузер");
+            sb.AppendLine(T("✗ .html files open through MdViewer - that should not be\n   -> Settings -> Apps -> Default apps -> .html -> browser",
+                "✗ Файлы .html открываются через MdViewer - так быть не должно\n   -> Параметры -> Приложения -> Приложения по умолчанию -> .html -> браузер"));
 
         string log = Path.Combine(OutDir, "error.log");
         if (File.Exists(log))
@@ -615,13 +636,13 @@ static class MdViewer
             int last = text.LastIndexOf("\r\n\r\n", StringComparison.Ordinal);
             string lastError = last >= 0 ? text.Substring(last).Trim() : text;
             if (lastError.Length > 600) lastError = lastError.Substring(0, 600) + "…";
-            sb.AppendLine().AppendLine("Последняя ошибка (" + log + "):").AppendLine(lastError);
+            sb.AppendLine().AppendLine(T("Last error (", "Последняя ошибка (") + log + "):").AppendLine(lastError);
         }
 
         File.WriteAllText(Path.Combine(OutDir, "check.txt"), sb.ToString(), Encoding.UTF8);
         if (quiet) return 0;
-        sb.AppendLine().Append("Ctrl+C — скопировать этот текст.");
-        MessageBox.Show(sb.ToString(), AppName + " — диагностика", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        sb.AppendLine().Append(T("Ctrl+C - copy this text.", "Ctrl+C - скопировать этот текст."));
+        MessageBox.Show(sb.ToString(), AppName + T(" - diagnostics", " - диагностика"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         return 0;
     }
 
@@ -650,24 +671,24 @@ static class MdViewer
 
         if (FindPandoc() == null)
         {
-            report("pandoc найден", false, "не найден");
+            report(T("pandoc found", "pandoc найден"), false, T("not found", "не найден"));
             sb.AppendLine();
-            sb.AppendLine("Пропущено: без pandoc рендер не работает.");
+            sb.AppendLine(T("Skipped: without pandoc rendering does not work.", "Пропущено: без pandoc рендер не работает."));
         }
         else
         {
-            report("pandoc найден", true, null);
+            report(T("pandoc found", "pandoc найден"), true, null);
 
             var cases = new[]
             {
-                new { Name = "заголовок", Md = "# Заголовок\n\nТекст.\n", Must = new[] { "<h1" }, MustNot = new[] { "# Заголовок" } },
-                new { Name = "таблица", Md = "| a | b |\n|---|---|\n| 1 | 2 |\n", Must = new[] { "<table", "<th" }, MustNot = new[] { "| a | b |" } },
-                new { Name = "задача", Md = "- [ ] сделать\n- [x] готово\n", Must = new[] { "task-list", "checked" }, MustNot = new string[0] },
-                new { Name = "NOTE", Md = "> [!NOTE]\n> Заметка.\n", Must = new[] { "class=\"note\"", "Заметка" }, MustNot = new string[0] },
-                new { Name = "код bsl", Md = "```bsl\nСообщить(1);\n```\n", Must = new[] { "<pre", "Сообщить(1);" }, MustNot = new string[0] },
-                new { Name = "кириллица", Md = "# Привет, мир!\n\nПроверка кодировки.\n", Must = new[] { "Привет, мир!", "Проверка кодировки." }, MustNot = new string[0] },
-                new { Name = "фронт-шапка", Md = "---\ntitle: Тест\n---\n\n# Тело\n", Must = new[] { "frontmatter", "title" }, MustNot = new string[0] },
-                new { Name = "сноска", Md = "Текст[^1].\n\n[^1]: Сноска.\n", Must = new[] { "footnote", "Сноска." }, MustNot = new string[0] },
+                new { Name = T("heading", "заголовок"), Md = "# Heading\n\nText.\n", Must = new[] { "<h1" }, MustNot = new[] { "# Heading" } },
+                new { Name = T("table", "таблица"), Md = "| a | b |\n|---|---|\n| 1 | 2 |\n", Must = new[] { "<table", "<th" }, MustNot = new[] { "| a | b |" } },
+                new { Name = T("task list", "задача"), Md = "- [ ] todo\n- [x] done\n", Must = new[] { "task-list", "checked" }, MustNot = new string[0] },
+                new { Name = "NOTE", Md = "> [!NOTE]\n> Note.\n", Must = new[] { "class=\"note\"", "Note." }, MustNot = new string[0] },
+                new { Name = T("bsl code", "код bsl"), Md = "```bsl\nСообщить(1);\n```\n", Must = new[] { "<pre", "Сообщить(1);" }, MustNot = new string[0] },
+                new { Name = T("Cyrillic", "кириллица"), Md = "# Привет, мир!\n\nПроверка кодировки.\n", Must = new[] { "Привет, мир!", "Проверка кодировки." }, MustNot = new string[0] },
+                new { Name = T("front matter", "фронт-шапка"), Md = "---\ntitle: Test\n---\n\n# Body\n", Must = new[] { "frontmatter", "title" }, MustNot = new string[0] },
+                new { Name = T("footnote", "сноска"), Md = "Text[^1].\n\n[^1]: Footnote.\n", Must = new[] { "footnote", "Footnote." }, MustNot = new string[0] },
             };
             foreach (var c in cases)
             {
@@ -678,8 +699,8 @@ static class MdViewer
                     string htmlPath = Render(path);
                     string html = File.ReadAllText(htmlPath, Encoding.UTF8);
                     string why = null;
-                    foreach (string m in c.Must) if (!html.Contains(m)) { why = "нет: " + m; break; }
-                    if (why == null) foreach (string m in c.MustNot) if (html.Contains(m)) { why = "лишний сырой текст: " + m; break; }
+                    foreach (string m in c.Must) if (!html.Contains(m)) { why = T("missing: ", "нет: ") + m; break; }
+                    if (why == null) foreach (string m in c.MustNot) if (html.Contains(m)) { why = T("raw text left: ", "лишний сырой текст: ") + m; break; }
                     report(c.Name, why == null, why);
                 }
                 catch (Exception ex) { report(c.Name, false, ex.Message); }
@@ -687,10 +708,10 @@ static class MdViewer
         }
 
         sb.AppendLine();
-        sb.AppendLine("Итого: " + passed + " прошло, " + failed + " не прошло.");
+        sb.AppendLine(T("Total: " + passed + " passed, " + failed + " failed.", "Итого: " + passed + " прошло, " + failed + " не прошло."));
         File.WriteAllText(Path.Combine(OutDir, "test.txt"), sb.ToString(), Encoding.UTF8);
         if (quiet) return failed == 0 ? 0 : 1;
-        MessageBox.Show(sb.ToString(), AppName + " — тесты", MessageBoxButtons.OK,
+        MessageBox.Show(sb.ToString(), AppName + T(" - tests", " - тесты"), MessageBoxButtons.OK,
             failed == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         return failed == 0 ? 0 : 1;
     }
@@ -735,8 +756,9 @@ static class MdViewer
     {
         using (var dlg = new OpenFileDialog())
         {
-            dlg.Title = "Открыть Markdown-файл";
-            dlg.Filter = "Markdown (*.md;*.markdown)|*.md;*.markdown|Все файлы (*.*)|*.*";
+            dlg.Title = T("Open a Markdown file", "Открыть Markdown-файл");
+            dlg.Filter = T("Markdown (*.md;*.markdown)|*.md;*.markdown|All files (*.*)|*.*",
+                "Markdown (*.md;*.markdown)|*.md;*.markdown|Все файлы (*.*)|*.*");
             return dlg.ShowDialog() == DialogResult.OK ? dlg.FileName : null;
         }
     }

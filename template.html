@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -242,26 +242,27 @@
 </head>
 <body>
 <header class="bar">
-  <button class="btn" id="tocBtn" title="Оглавление">
+  <button class="btn" id="tocBtn" title="Contents">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
   </button>
   <div class="file">
     <span class="name">{{title}}</span>
-    <span class="path" id="path" title="Нажмите, чтобы скопировать путь">&lrm;{{mdpath}}&lrm;</span>
+    <span class="path" id="path" title="Click to copy the path">&lrm;{{mdpath}}&lrm;</span>
   </div>
   <span class="meta" id="meta"></span>
-  <button class="btn" id="fontDown" title="Мельче">A−</button>
-  <button class="btn" id="fontUp" title="Крупнее">A+</button>
+  <button class="btn" id="fontDown" title="Smaller">A−</button>
+  <button class="btn" id="fontUp" title="Larger">A+</button>
   <span class="sep"></span>
-  <a class="btn" id="editBtn" title="Открыть файл в редакторе (VS Code или Блокнот)">
+  <a class="btn" id="editBtn" title="Open file in editor (VS Code or Notepad)">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-    <span class="label">Править</span>
+    <span class="label">Edit</span>
   </a>
-  <button class="btn" id="printBtn" title="Печать или сохранение в PDF (Ctrl+P)">
+  <button class="btn" id="printBtn" title="Print or save as PDF (Ctrl+P)">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>
     <span class="label">PDF</span>
   </button>
-  <button class="btn" id="themeBtn" title="Светлая / тёмная тема">
+  <button class="btn" id="langBtn" title="Language / Язык">EN</button>
+  <button class="btn" id="themeBtn" title="Light / dark theme">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
   </button>
   <div class="progress" id="progress"></div>
@@ -308,17 +309,62 @@
     return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   }
 
+  // ---------- Language ----------
+  var I18N = {
+    en: {
+      tocTitle: 'Contents', tocBtn: 'Contents', pathTitle: 'Click to copy the path',
+      fontDown: 'Smaller', fontUp: 'Larger', edit: 'Edit', editTitle: 'Open file in editor (VS Code or Notepad)',
+      print: 'Print or save as PDF (Ctrl+P)', theme: 'Light / dark theme', lang: 'Language / Язык',
+      alerts: { note: 'Note', tip: 'Tip', important: 'Important', warning: 'Warning', caution: 'Caution' },
+      copied: 'Path copied', copy: 'Copy', copiedBtn: 'Copied',
+      meta: function (w, m) { return w.toLocaleString('en-US') + ' words · ≈ ' + m + ' min'; }
+    },
+    ru: {
+      tocTitle: 'Содержание', tocBtn: 'Оглавление', pathTitle: 'Нажмите, чтобы скопировать путь',
+      fontDown: 'Мельче', fontUp: 'Крупнее', edit: 'Править', editTitle: 'Открыть файл в редакторе (VS Code или Блокнот)',
+      print: 'Печать или сохранение в PDF (Ctrl+P)', theme: 'Светлая / тёмная тема', lang: 'Язык / Language',
+      alerts: { note: 'Заметка', tip: 'Совет', important: 'Важно', warning: 'Внимание', caution: 'Осторожно' },
+      copied: 'Путь скопирован', copy: 'Копировать', copiedBtn: 'Скопировано',
+      meta: function (w, m) { return w.toLocaleString('ru-RU') + ' слов · ≈ ' + m + ' мин'; }
+    }
+  };
+  var lang = store('mdv-lang') || 'en';
+  if (lang !== 'en' && lang !== 'ru') lang = 'en';
+  function t() { return I18N[lang]; }
+  function applyLang() {
+    var d = t();
+    document.documentElement.lang = lang;
+    document.getElementById('tocBtn').title = d.tocBtn;
+    document.getElementById('path').title = d.pathTitle;
+    document.getElementById('fontDown').title = d.fontDown;
+    document.getElementById('fontUp').title = d.fontUp;
+    document.getElementById('editBtn').title = d.editTitle;
+    document.querySelector('#editBtn .label').textContent = d.edit;
+    document.getElementById('printBtn').title = d.print;
+    document.getElementById('themeBtn').title = d.theme;
+    document.getElementById('langBtn').title = d.lang;
+    document.getElementById('langBtn').textContent = lang === 'en' ? 'EN' : 'RU';
+    var tt = document.querySelector('.toc .toc-title');
+    if (tt) tt.textContent = d.tocTitle;
+    Object.keys(d.alerts).forEach(function (cls) {
+      doc.querySelectorAll('div.' + cls + ' > .title p').forEach(function (p) { p.textContent = d.alerts[cls]; });
+    });
+    doc.querySelectorAll('.copy').forEach(function (b) { b.textContent = d.copy; });
+    var words = (doc.innerText.match(/[\wА-Яа-яЁё]+/g) || []).length;
+    var minutes = Math.max(1, Math.round(words / 180));
+    document.getElementById('meta').textContent = d.meta(words, minutes);
+  }
+  document.getElementById('langBtn').addEventListener('click', function () {
+    lang = lang === 'en' ? 'ru' : 'en';
+    store('mdv-lang', lang);
+    applyLang();
+  });
+
   // ---------- Таблицы: горизонтальная прокрутка ----------
   doc.querySelectorAll('table').forEach(function (t) {
     if (t.closest('details.frontmatter')) return;
     var w = document.createElement('div'); w.className = 'table-wrap';
     t.parentNode.insertBefore(w, t); w.appendChild(t);
-  });
-
-  // ---------- Заметки GitHub на русском ----------
-  var alertNames = { note: 'Заметка', tip: 'Совет', important: 'Важно', warning: 'Внимание', caution: 'Осторожно' };
-  Object.keys(alertNames).forEach(function (cls) {
-    doc.querySelectorAll('div.' + cls + ' > .title p').forEach(function (p) { p.textContent = alertNames[cls]; });
   });
 
   // ---------- Ссылки ----------
@@ -354,7 +400,7 @@
     toc.classList.add('empty');
     document.getElementById('tocBtn').style.display = 'none';
   } else {
-    var tocTitle = document.createElement('div'); tocTitle.className = 'toc-title'; tocTitle.textContent = 'Содержание';
+    var tocTitle = document.createElement('div'); tocTitle.className = 'toc-title'; tocTitle.textContent = t().tocTitle;
     toc.appendChild(tocTitle);
     var top = Math.min.apply(null, heads.map(function (h) { return +h.tagName[1]; }));
     heads.forEach(function (h) {
@@ -396,14 +442,9 @@
   }
   addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
 
-  // ---------- Время чтения ----------
-  var words = (doc.innerText.match(/[\wА-Яа-яЁё]+/g) || []).length;
-  var minutes = Math.max(1, Math.round(words / 180));
-  document.getElementById('meta').textContent = words.toLocaleString('ru-RU') + ' слов · ≈ ' + minutes + ' мин';
-
   // ---------- Кнопки панели ----------
   document.getElementById('path').addEventListener('click', function () {
-    var done = function () { toast('Путь скопирован'); };
+    var done = function () { toast(t().copied); };
     if (navigator.clipboard) navigator.clipboard.writeText(MD_PATH).then(done, fallback); else fallback();
     function fallback() {
       var ta = document.createElement('textarea'); ta.value = MD_PATH; document.body.appendChild(ta); ta.select();
@@ -438,10 +479,10 @@
     pre.parentNode.insertBefore(wrap, pre); wrap.appendChild(pre);
     var tools = document.createElement('div'); tools.className = 'code-tools';
     if (lang) { var l = document.createElement('span'); l.className = 'code-lang'; l.textContent = lang; tools.appendChild(l); }
-    var btn = document.createElement('button'); btn.className = 'copy'; btn.textContent = 'Копировать';
+    var btn = document.createElement('button'); btn.className = 'copy'; btn.textContent = t().copy;
     btn.addEventListener('click', function () {
       navigator.clipboard.writeText(code.innerText).then(function () {
-        btn.textContent = 'Скопировано'; setTimeout(function () { btn.textContent = 'Копировать'; }, 1400);
+        btn.textContent = t().copiedBtn; setTimeout(function () { btn.textContent = t().copy; }, 1400);
       });
     });
     tools.appendChild(btn); wrap.appendChild(tools);
@@ -506,6 +547,7 @@
     });
   }
 
+  applyLang();
   onScroll();
 })();
 </script>
