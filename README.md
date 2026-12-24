@@ -31,10 +31,18 @@ No background processes, no file locks, no temp-file mess: the program renders t
 | Rebuild after editing `MdViewer.cs` | `.\build.ps1` (uses the built-in Windows C# compiler, nothing to install) |
 | Change the look | Edit `template.html` — picked up immediately, no rebuild needed |
 
+## Requirements
+
+- Windows 10 or 11 (64-bit)
+- [Pandoc](https://pandoc.org/installing.html) 3.x — the Markdown-to-HTML converter. MdViewer itself does not parse Markdown; it hands the file to pandoc and wraps the result in a template. Install it once with `winget install JohnMacFarlane.Pandoc`, or just drop `pandoc.exe` next to `MdViewer.exe` (a single 231 MB file, no dependencies).
+- A default browser (any Chromium browser works)
+
+Nothing else. No .NET runtime to install separately (the built-in .NET Framework 4.8 is used), no admin rights needed.
+
 ## Install on another PC
 
 1. Copy the whole folder (at minimum `MdViewer.exe`, `template.html`, `Установить.cmd`).
-2. Install [pandoc](https://pandoc.org/installing.html) — or just drop `pandoc.exe` next to `MdViewer.exe`, then nothing needs installing.
+2. Install pandoc (see Requirements) — or drop `pandoc.exe` into the folder.
 3. Run `Установить.cmd` — it unblocks the files, registers the program and shows diagnostics.
 4. If diagnostics show ✗, the fix is written right there. The dialog text can be copied with Ctrl+C.
 
@@ -60,4 +68,4 @@ icon.ico         application icon
 
 ## License
 
-MIT
+MIT (see `LICENSE`). MdViewer is a small shell around [pandoc](https://github.com/jgm/pandoc), which is licensed under GPL-2.0 and is used as a separate program, not embedded in the code.
