@@ -42,9 +42,9 @@ Nothing else. No .NET runtime to install separately (the built-in .NET Framework
 
 ## Install on another PC
 
-1. Copy the whole folder (at minimum `MdViewer.exe`, `template.html`, `Установить.cmd`).
+1. Copy the whole folder (at minimum `MdViewer.exe`, `template.html`, `Install.cmd`).
 2. Install pandoc (see Requirements) — or drop `pandoc.exe` into the folder.
-3. Run `Установить.cmd` — it unblocks the files, registers the program and shows diagnostics.
+3. Run `Install.cmd` — it unblocks the files, registers the program and shows diagnostics.
 4. If diagnostics show ✗, the fix is written right there. The dialog text can be copied with Ctrl+C.
 
 Errors go to `%TEMP%\MdViewer\error.log`.
@@ -64,7 +64,7 @@ MdViewer.cs      program (rendering, registration, diagnostics)
 template.html    page layout and styles
 build.ps1        build script (built-in csc.exe)
 icon.ico         application icon
-Установить.cmd   one-click setup
+Install.cmd      one-click setup
 ```
 
 ## License
