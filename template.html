@@ -274,18 +274,14 @@
   </main>
 </div>
 <div class="toast" id="toast"></div>
-<a class="live-off" id="liveOff" href="#" title="Файл больше не отслеживается: прошло 30 минут без изменений, или файл перенесли. Нажмите, чтобы снова включить автообновление">⏸ Автообновление остановлено · включить</a>
 
 <script>
 (function () {
   var MD_PATH = {{mdpath_js}};
-  var STAMP = "{{stamp}}";
-  var STAMP_URL = {{stamp_url_js}};
   var doc = document.getElementById('doc');
   var root = document.documentElement;
 
   function store(key, value) { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch (e) { return null; } }
-  function session(key, value) { try { if (value === undefined) return sessionStorage.getItem(key); if (value === null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, value); } catch (e) { return null; } }
 
   var toastTimer;
   function toast(text) {
@@ -510,42 +506,7 @@
     });
   }
 
-  // ---------- Автообновление ----------
-  // MdViewer перерисовывает страницу при изменении файла и пишет новую метку в stamp.js
-  var scrollKey = 'mdv-scroll:' + MD_PATH;
-  var saved = session(scrollKey);
-  if (saved !== null) {
-    session(scrollKey, null);
-    requestAnimationFrame(function () { scrollTo(0, +saved); onScroll(); });
-    toast('Файл обновлён · ' + new Date().toLocaleTimeString('ru-RU'));
-  } else {
-    onScroll();
-  }
-  var reloading = false;
-  var liveOff = document.getElementById('liveOff');
-  liveOff.addEventListener('click', function (e) {
-    e.preventDefault();
-    // Перезапустить наблюдатель без новой вкладки (#resume); страница обновится сама
-    location.href = 'mdviewer:///' + MD_PATH.split('\\').map(encodeURIComponent).join('/') + '#resume';
-  });
-  // alive — когда наблюдатель последний раз подавал признаки жизни (мс), 0 — остановлен.
-  // Старые stamp.js второго аргумента не передают — тогда плашку не трогаем
-  window.__mdStamp = function (s, alive) {
-    if (typeof alive === 'number')
-      liveOff.classList.toggle('show', alive === 0 || Date.now() - alive > 60000);
-    if (s === STAMP || reloading) return;
-    reloading = true;
-    session(scrollKey, String(scrollY));
-    location.reload();
-  };
-  function poll() {
-    var s = document.createElement('script');
-    s.src = STAMP_URL + '?r=' + Date.now();
-    s.onload = s.onerror = function () { s.remove(); };
-    document.head.appendChild(s);
-  }
-  setInterval(function () { if (!document.hidden) poll(); }, 1000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+  onScroll();
 })();
 </script>
 </body>

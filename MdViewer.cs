@@ -1,6 +1,7 @@
-﻿// MdViewer — просмотр Markdown-файлов в браузере.
+// MdViewer — просмотр Markdown-файлов в браузере.
 // Pandoc превращает .md в HTML, программа оборачивает его в шаблон (template.html)
-// и открывает в браузере по умолчанию. Пока файл меняется — страница обновляется сама.
+// и открывает в браузере по умолчанию. Без фонового наблюдателя и без блокировок:
+// открыл файл — закрыл, всё. Обновить страницу можно вручную (F5).
 //
 // Запуск:
 //   MdViewer.exe                  — выбрать файл в диалоге
@@ -34,18 +35,6 @@ static class MdViewer
     const string UrlScheme = "mdviewer";
     static readonly string[] Extensions = { ".md", ".markdown" };
 
-    // Сколько живёт фоновый наблюдатель без изменений файла и без повторных открытий.
-    // Потом страница покажет «Автообновление остановлено · включить» — один клик, и оно снова работает.
-    static readonly TimeSpan WatchIdleLimit = TimeSpan.FromMinutes(30);
-    // Как часто наблюдатель смотрит на файл. Опрос, а не FileSystemWatcher: тот держит открытой
-    // папку с файлом, и её нельзя ни перенести, ни переименовать, пока наблюдатель жив
-    static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
-    // Как часто наблюдатель сообщает странице «я жив» (через stamp.js)
-    static readonly TimeSpan HeartbeatEvery = TimeSpan.FromSeconds(10);
-    // Файла нет дольше этого — его удалили или перенесли, наблюдатель завершается.
-    // Короткое отсутствие — норма: редакторы сохраняют через временный файл и переименование
-    static readonly TimeSpan MissingLimit = TimeSpan.FromSeconds(5);
-
     // Предохранитель от самозапуска по кругу: больше стольких процессов MdViewer не бывает
     const int MaxProcesses = 10;
 
@@ -70,8 +59,6 @@ static class MdViewer
                 return Register(HasQuiet(args));
             if (args.Length > 0 && args[0].Equals("/unregister", StringComparison.OrdinalIgnoreCase))
                 return Unregister(HasQuiet(args));
-            if (args.Length > 0 && args[0].Equals("/watch", StringComparison.OrdinalIgnoreCase) && args.Length > 1)
-                return Watch(Path.GetFullPath(args[1]));
             if (args.Length > 0 && args[0].Equals("/render", StringComparison.OrdinalIgnoreCase) && args.Length > 1)
             {
                 Render(Path.GetFullPath(args[1])); // только собрать HTML, без браузера (для проверки)
@@ -85,7 +72,6 @@ static class MdViewer
             if (registered != null && !SamePath(registered, ExePath)) Register(true);
 
             string mdPath;
-            bool resumeOnly = false; // кнопка «включить» на странице: только перезапустить наблюдатель, без новой вкладки
             if (args.Length == 0)
             {
                 // Первый запуск на этом компьютере — предлагаем связать .md с программой
@@ -98,7 +84,6 @@ static class MdViewer
             }
             else if (args[0].StartsWith(UrlScheme + ":", StringComparison.OrdinalIgnoreCase))
             {
-                resumeOnly = args[0].EndsWith("#resume", StringComparison.OrdinalIgnoreCase);
                 mdPath = PathFromUrl(args[0]);
                 if (mdPath == null) return 1;
             }
@@ -125,8 +110,7 @@ static class MdViewer
             }
 
             string htmlPath = Render(mdPath);
-            if (!resumeOnly) OpenInBrowser(htmlPath);
-            EnsureWatcher(mdPath);
+            OpenInBrowser(htmlPath);
             return 0;
         }
         catch (Exception ex)
@@ -218,18 +202,7 @@ static class MdViewer
         return Path.Combine(OutDir, name + "-" + FileId(mdPath) + ".html");
     }
 
-    static string StampPathFor(string mdPath)
-    {
-        return Path.Combine(OutDir, FileId(mdPath) + ".stamp.js");
-    }
-
     static string Render(string mdPath)
-    {
-        string stamp;
-        return Render(mdPath, out stamp);
-    }
-
-    static string Render(string mdPath, out string stamp)
     {
         Directory.CreateDirectory(OutDir);
 
@@ -241,8 +214,6 @@ static class MdViewer
         if (frontMatter != null)
             body = FrontMatterHtml(frontMatter) + body;
 
-        stamp = DateTime.UtcNow.Ticks.ToString();
-        string stampPath = StampPathFor(mdPath);
         string dir = Path.GetDirectoryName(mdPath);
 
         string html = LoadTemplate()
@@ -250,38 +221,11 @@ static class MdViewer
             .Replace("{{base}}", HtmlEncode(new Uri(dir.TrimEnd('\\') + "\\").AbsoluteUri))
             .Replace("{{mdpath}}", HtmlEncode(mdPath))
             .Replace("{{mdpath_js}}", JsString(mdPath))
-            .Replace("{{stamp}}", stamp)
-            .Replace("{{stamp_url_js}}", JsString(new Uri(stampPath).AbsoluteUri))
             .Replace("{{content}}", body);
 
         string htmlPath = HtmlPathFor(mdPath);
         WriteWithRetry(htmlPath, html);
-        WriteStamp(stampPath, stamp, UnixMs());
         return htmlPath;
-    }
-
-    // stamp.js: метка версии страницы + когда наблюдатель последний раз подавал признаки жизни
-    // (миллисекунды Unix; 0 — наблюдатель остановлен)
-    static void WriteStamp(string stampPath, string stamp, long alive)
-    {
-        WriteWithRetry(stampPath, "window.__mdStamp && window.__mdStamp(\"" + stamp + "\", " + alive + ");");
-    }
-
-    static string ReadStamp(string stampPath)
-    {
-        try
-        {
-            var m = Regex.Match(File.ReadAllText(stampPath), "__mdStamp\\(\"(\\d+)\"");
-            if (m.Success) return m.Groups[1].Value;
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        return null;
-    }
-
-    static long UnixMs()
-    {
-        return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
     }
 
     static string ReadText(string path)
@@ -452,99 +396,6 @@ static class MdViewer
             else sb.Append(c);
         }
         return sb.Append('"').ToString();
-    }
-
-    // ---------- Автообновление ----------
-    // Отдельный фоновый процесс следит за файлом и перерисовывает HTML.
-    // Страница раз в секунду подгружает *.stamp.js и, если метка сменилась, перезагружается.
-
-    static void EnsureWatcher(string mdPath)
-    {
-        string id = FileId(mdPath);
-        EventWaitHandle ping;
-        if (EventWaitHandle.TryOpenExisting(@"Local\" + AppName + "-ping-" + id, out ping))
-        {
-            ping.Set(); // наблюдатель уже работает — продлеваем ему жизнь
-            ping.Dispose();
-            return;
-        }
-        // Рабочая папка — папка программы, а не файла: иначе Windows держит папку файла
-        // открытой, пока жив наблюдатель, и её нельзя переименовать или перенести
-        string exe = Assembly.GetExecutingAssembly().Location;
-        Process.Start(new ProcessStartInfo(exe, "/watch \"" + mdPath + "\"")
-            { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(exe) });
-    }
-
-    static int Watch(string mdPath)
-    {
-        // Подстраховка для старых запусков: не держим папку файла открытой
-        Environment.CurrentDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-        string id = FileId(mdPath);
-        bool createdNew;
-        using (var ping = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\" + AppName + "-ping-" + id, out createdNew))
-        {
-            if (!createdNew) return 0;
-
-            string stampPath = StampPathFor(mdPath);
-            string stamp = ReadStamp(stampPath);
-            string state = FileState(mdPath, null);
-            if (stamp == null && state != null) Render(mdPath, out stamp); // stamp.js потерялся — собираем заново
-
-            DateTime lastActivity = DateTime.UtcNow, lastBeat = DateTime.UtcNow;
-            DateTime? missingSince = null;
-            while (true)
-            {
-                // Ждём «пинг» (файл открыли ещё раз) или просто полсекунды
-                if (ping.WaitOne(PollInterval)) lastActivity = DateTime.UtcNow;
-                DateTime now = DateTime.UtcNow;
-
-                string cur = FileState(mdPath, state);
-                if (cur == null)
-                {
-                    if (missingSince == null) missingSince = now;
-                    else if (now - missingSince.Value > MissingLimit) { Stop(stampPath, stamp); return 0; }
-                    continue;
-                }
-                missingSince = null;
-
-                if (cur != state)
-                {
-                    Thread.Sleep(250); // даём дописать файл и схлопываем пачку изменений
-                    state = FileState(mdPath, cur) ?? cur;
-                    try { Render(mdPath, out stamp); } catch (Exception ex) { LogError(ex); }
-                    lastActivity = lastBeat = DateTime.UtcNow;
-                    continue;
-                }
-
-                if (now - lastActivity > WatchIdleLimit) { Stop(stampPath, stamp); return 0; }
-
-                if (now - lastBeat > HeartbeatEvery && stamp != null)
-                {
-                    try { WriteStamp(stampPath, stamp, UnixMs()); } catch (Exception ex) { LogError(ex); }
-                    lastBeat = now;
-                }
-            }
-        }
-    }
-
-    // Отметка «наблюдатель остановлен»: страница сразу покажет кнопку «включить»
-    static void Stop(string stampPath, string stamp)
-    {
-        if (stamp == null) return;
-        try { WriteStamp(stampPath, stamp, 0); } catch (Exception ex) { LogError(ex); }
-    }
-
-    // Время изменения + размер. Файл при этом не открывается и ничего не блокирует.
-    // null — файла нет; при ошибке чтения возвращаем прежнее состояние (ничего не делаем)
-    static string FileState(string path, string fallback)
-    {
-        try
-        {
-            var fi = new FileInfo(path);
-            return fi.Exists ? fi.LastWriteTimeUtc.Ticks + ":" + fi.Length : null;
-        }
-        catch (IOException) { return fallback; }
-        catch (UnauthorizedAccessException) { return fallback; }
     }
 
     // ---------- Ссылки mdviewer:///D:/путь/файл.md (переходы между .md-файлами со страницы) ----------
