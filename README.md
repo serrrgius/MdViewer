@@ -29,12 +29,13 @@ No background processes, no file locks, no temp-file mess: the program renders t
 | Unregister | `MdViewer.exe /unregister` |
 | Diagnostics | `MdViewer.exe /check` |
 | Rebuild after editing `MdViewer.cs` | `.\build.ps1` (uses the built-in Windows C# compiler, nothing to install) |
+| Run tests | `.\test.ps1` (build + `/test`: headings, tables, task lists, alerts, code, Cyrillic, front matter, footnotes) |
 | Change the look | Edit `template.html` — picked up immediately, no rebuild needed |
 
 ## Requirements
 
 - Windows 10 or 11 (64-bit)
-- [Pandoc](https://pandoc.org/installing.html) 3.x — the Markdown-to-HTML converter. MdViewer itself does not parse Markdown; it hands the file to pandoc and wraps the result in a template. Install it once with `winget install JohnMacFarlane.Pandoc`, or just drop `pandoc.exe` next to `MdViewer.exe` (a single 231 MB file, no dependencies).
+- [Pandoc](https://pandoc.org/installing.html) 3.8+ — the Markdown-to-HTML converter. MdViewer itself does not parse Markdown; it hands the file to pandoc and wraps the result in a template. Install it once with `winget install JohnMacFarlane.Pandoc`, or just drop `pandoc.exe` next to `MdViewer.exe` (a single 231 MB file, no dependencies). Older pandoc versions also work (the `--no-highlight` fallback is used).
 - A default browser (any Chromium browser works)
 
 Nothing else. No .NET runtime to install separately (the built-in .NET Framework 4.8 is used), no admin rights needed.

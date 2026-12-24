@@ -66,6 +66,8 @@ static class MdViewer
             }
             if (args.Length > 0 && args[0].Equals("/check", StringComparison.OrdinalIgnoreCase))
                 return Check(HasQuiet(args));
+            if (args.Length > 0 && args[0].Equals("/test", StringComparison.OrdinalIgnoreCase))
+                return RunTests(HasQuiet(args));
 
             // Папку с программой перенесли — молча поправляем пути в реестре
             string registered = RegisteredExe();
@@ -556,6 +558,9 @@ static class MdViewer
             RunProcess(pandoc, "--version", "", out ver, out err);
             sb.AppendLine("✓ Pandoc: " + pandoc);
             sb.AppendLine("   " + (ver.Split('\n')[0].Trim()));
+            var vm = Regex.Match(ver, @"pandoc\s+(\d+)\.(\d+)");
+            if (vm.Success && (int.Parse(vm.Groups[1].Value) < 3 || (int.Parse(vm.Groups[1].Value) == 3 && int.Parse(vm.Groups[2].Value) < 8)))
+                sb.AppendLine("   ⚠ Версия pandoc ниже 3.8: используется --no-highlight (старый синтаксис), всё равно работает.");
             try
             {
                 RunPandoc("# Проверка\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```bsl\nСообщить(1);\n```\n");
@@ -624,6 +629,70 @@ static class MdViewer
     {
         string cmd = AssocString(1 /* ASSOCSTR_COMMAND */, ".md");
         return cmd != null && cmd.IndexOf(ExePath, StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    // ---------- Автотесты: MdViewer.exe /test ----------
+    // Рендерят временные .md-файлы через /render и проверяют HTML.
+    // Не нужен браузер и реестр: только pandoc + шаблон.
+    static int RunTests(bool quiet)
+    {
+        int passed = 0, failed = 0;
+        var sb = new StringBuilder();
+        Directory.CreateDirectory(OutDir);
+        string testDir = Path.Combine(OutDir, "tests");
+        Directory.CreateDirectory(testDir);
+
+        Action<string, bool, string> report = (name, ok, detail) =>
+        {
+            if (ok) { passed++; sb.AppendLine("✓ " + name); }
+            else { failed++; sb.AppendLine("✗ " + name + (detail != null ? " — " + detail : "")); }
+        };
+
+        if (FindPandoc() == null)
+        {
+            report("pandoc найден", false, "не найден");
+            sb.AppendLine();
+            sb.AppendLine("Пропущено: без pandoc рендер не работает.");
+        }
+        else
+        {
+            report("pandoc найден", true, null);
+
+            var cases = new[]
+            {
+                new { Name = "заголовок", Md = "# Заголовок\n\nТекст.\n", Must = new[] { "<h1" }, MustNot = new[] { "# Заголовок" } },
+                new { Name = "таблица", Md = "| a | b |\n|---|---|\n| 1 | 2 |\n", Must = new[] { "<table", "<th" }, MustNot = new[] { "| a | b |" } },
+                new { Name = "задача", Md = "- [ ] сделать\n- [x] готово\n", Must = new[] { "task-list", "checked" }, MustNot = new string[0] },
+                new { Name = "NOTE", Md = "> [!NOTE]\n> Заметка.\n", Must = new[] { "class=\"note\"", "Заметка" }, MustNot = new string[0] },
+                new { Name = "код bsl", Md = "```bsl\nСообщить(1);\n```\n", Must = new[] { "<pre", "Сообщить(1);" }, MustNot = new string[0] },
+                new { Name = "кириллица", Md = "# Привет, мир!\n\nПроверка кодировки.\n", Must = new[] { "Привет, мир!", "Проверка кодировки." }, MustNot = new string[0] },
+                new { Name = "фронт-шапка", Md = "---\ntitle: Тест\n---\n\n# Тело\n", Must = new[] { "frontmatter", "title" }, MustNot = new string[0] },
+                new { Name = "сноска", Md = "Текст[^1].\n\n[^1]: Сноска.\n", Must = new[] { "footnote", "Сноска." }, MustNot = new string[0] },
+            };
+            foreach (var c in cases)
+            {
+                string path = Path.Combine(testDir, "case-" + c.Name + ".md");
+                File.WriteAllText(path, c.Md, new UTF8Encoding(false));
+                try
+                {
+                    string htmlPath = Render(path);
+                    string html = File.ReadAllText(htmlPath, Encoding.UTF8);
+                    string why = null;
+                    foreach (string m in c.Must) if (!html.Contains(m)) { why = "нет: " + m; break; }
+                    if (why == null) foreach (string m in c.MustNot) if (html.Contains(m)) { why = "лишний сырой текст: " + m; break; }
+                    report(c.Name, why == null, why);
+                }
+                catch (Exception ex) { report(c.Name, false, ex.Message); }
+            }
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("Итого: " + passed + " прошло, " + failed + " не прошло.");
+        File.WriteAllText(Path.Combine(OutDir, "test.txt"), sb.ToString(), Encoding.UTF8);
+        if (quiet) return failed == 0 ? 0 : 1;
+        MessageBox.Show(sb.ToString(), AppName + " — тесты", MessageBoxButtons.OK,
+            failed == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        return failed == 0 ? 0 : 1;
     }
 
     static string AssocString(int what, string ext)
