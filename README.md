@@ -15,7 +15,7 @@ No background processes, no file locks, no temp-file mess: the program renders t
 - **Light and dark theme** (defaults to the Windows setting), font size A− / A+.
 - **Syntax highlighting** for code blocks, a Copy button on every block.
 - **Tables, task lists, footnotes, GitHub alerts** (`> [!NOTE]`), **Mermaid** diagrams, **math** (`$...$`).
-- **Edit** button opens the file in VS Code; **PDF** prints or saves to PDF.
+- **Edit** button opens the file in VS Code if installed, otherwise in Notepad; **PDF** prints or saves to PDF.
 - Clicking the file path in the header copies it to the clipboard.
 - Links to other `.md` files open through MdViewer too.
 

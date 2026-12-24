@@ -253,7 +253,7 @@
   <button class="btn" id="fontDown" title="Мельче">A−</button>
   <button class="btn" id="fontUp" title="Крупнее">A+</button>
   <span class="sep"></span>
-  <a class="btn" id="editBtn" title="Открыть файл в VS Code">
+  <a class="btn" id="editBtn" title="Открыть файл в редакторе (VS Code или Блокнот)">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
     <span class="label">Править</span>
   </a>
@@ -410,7 +410,7 @@
       try { document.execCommand('copy'); done(); } catch (e) {} ta.remove();
     }
   });
-  document.getElementById('editBtn').href = 'vscode://file/' + encodeURI(MD_PATH.replace(/\\/g, '/'));
+  document.getElementById('editBtn').href = 'mdviewer:///' + MD_PATH.split('\\').map(encodeURIComponent).join('/') + '#edit';
   document.getElementById('printBtn').addEventListener('click', function () { print(); });
   document.getElementById('themeBtn').addEventListener('click', function () {
     var next = isDark() ? 'light' : 'dark';

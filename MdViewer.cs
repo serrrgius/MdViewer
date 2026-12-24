@@ -72,6 +72,7 @@ static class MdViewer
             if (registered != null && !SamePath(registered, ExePath)) Register(true);
 
             string mdPath;
+            bool editOnly = false; // кнопка «Править» на странице: открыть файл в редакторе, без новой вкладки
             if (args.Length == 0)
             {
                 // Первый запуск на этом компьютере — предлагаем связать .md с программой
@@ -84,6 +85,7 @@ static class MdViewer
             }
             else if (args[0].StartsWith(UrlScheme + ":", StringComparison.OrdinalIgnoreCase))
             {
+                editOnly = args[0].EndsWith("#edit", StringComparison.OrdinalIgnoreCase);
                 mdPath = PathFromUrl(args[0]);
                 if (mdPath == null) return 1;
             }
@@ -110,7 +112,8 @@ static class MdViewer
             }
 
             string htmlPath = Render(mdPath);
-            OpenInBrowser(htmlPath);
+            if (editOnly) OpenInEditor(mdPath);
+            else OpenInBrowser(htmlPath);
             return 0;
         }
         catch (Exception ex)
@@ -133,6 +136,26 @@ static class MdViewer
     static bool IsInOutDir(string path)
     {
         return SamePath(Path.GetDirectoryName(path), OutDir);
+    }
+
+    // ---------- Редактор ----------
+    // Кнопка «Править» на странице: VS Code, если установлен, иначе Блокнот.
+    // Так человек без VS Code всё равно получит файл, а не «неизвестную схему».
+    static void OpenInEditor(string mdPath)
+    {
+        string[] candidates =
+        {
+            @"C:\Program Files\Microsoft VS Code\Code.exe",
+            @"C:\Program Files (x86)\Microsoft VS Code\Code.exe",
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\Microsoft VS Code\Code.exe")
+        };
+        foreach (string exe in candidates)
+            if (File.Exists(exe))
+            {
+                Process.Start(new ProcessStartInfo(exe, "\"" + mdPath + "\"") { UseShellExecute = false });
+                return;
+            }
+        Process.Start(new ProcessStartInfo("notepad.exe", "\"" + mdPath + "\"") { UseShellExecute = false });
     }
 
     // ---------- Браузер ----------
