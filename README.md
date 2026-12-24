@@ -1,41 +1,63 @@
 # MdViewer
 
-Открывает `.md`-файлы (например, те, что пишет Клод) красиво свёрстанными — в браузере по умолчанию.
+A lightweight Markdown viewer for Windows. Double-click a `.md` file and it opens nicely typeset in your default browser — table of contents on the side, dark theme, syntax-highlighted code, tables, Mermaid diagrams and math.
 
-## Что умеет
+No background processes, no file locks, no temp-file mess: the program renders the page and exits. Move or rename the folder immediately after opening.
 
-- Оглавление сбоку с подсветкой текущего раздела (на узком окне — кнопка ☰).
-- Светлая и тёмная тема (по умолчанию как в Windows), размер шрифта A− / A+.
-- Подсветка кода, включая **1С** (```` ```bsl ```` или ```` ```1c ````), кнопка «Копировать» у каждого блока.
-- Таблицы, чек-листы, сноски, заметки `> [!NOTE]`, диаграммы Mermaid, формулы `$...$`.
-- Кнопка «Править» — открывает файл в VS Code; «PDF» — печать или сохранение в PDF.
-- Клик по пути к файлу в шапке копирует его в буфер.
-- Ссылки на другие `.md` открываются тоже через MdViewer.
+![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-blue)
+![C#](https://img.shields.io/badge/C%23-.NET%204.8-purple)
+![Pandoc](https://img.shields.io/badge/Pandoc-3.x-green)
+![License](https://img.shields.io/badge/License-MIT-lightgrey)
 
-## Как пользоваться
+## Features
 
-| Действие | Как |
+- **Table of contents** on the left with the current section highlighted (on narrow windows it becomes a ☰ button).
+- **Light and dark theme** (defaults to the Windows setting), font size A− / A+.
+- **Syntax highlighting** for code blocks, a Copy button on every block.
+- **Tables, task lists, footnotes, GitHub alerts** (`> [!NOTE]`), **Mermaid** diagrams, **math** (`$...$`).
+- **Edit** button opens the file in VS Code; **PDF** prints or saves to PDF.
+- Clicking the file path in the header copies it to the clipboard.
+- Links to other `.md` files open through MdViewer too.
+
+## Usage
+
+| Action | How |
 |---|---|
-| Открыть файл | Двойной клик по `.md` (или ПКМ → «Открыть в MdViewer») |
-| Сделать программой по умолчанию | Один раз: ПКМ по `.md` → «Открыть с помощью» → «Выбрать другое приложение» → MdViewer → «Всегда» |
-| Связать `.md` с программой | `MdViewer.exe /register` (уже сделано) |
-| Отвязать | `MdViewer.exe /unregister` |
-| Пересобрать после правок `MdViewer.cs` | `.\build.ps1` |
-| Поменять оформление | Править `template.html` — подхватывается сразу, без пересборки |
+| Open a file | Double-click a `.md` file (or right-click → "Open with MdViewer") |
+| Make it the default | Once: right-click a `.md` → "Open with" → "Choose another app" → MdViewer → "Always" |
+| Register `.md` association | `MdViewer.exe /register` |
+| Unregister | `MdViewer.exe /unregister` |
+| Diagnostics | `MdViewer.exe /check` |
+| Rebuild after editing `MdViewer.cs` | `.\build.ps1` (uses the built-in Windows C# compiler, nothing to install) |
+| Change the look | Edit `template.html` — picked up immediately, no rebuild needed |
 
-## Перенос на другой компьютер
+## Install on another PC
 
-1. Скопируйте папку целиком (нужны как минимум `MdViewer.exe`, `template.html`, `Установить.cmd`).
-2. Установите pandoc — или просто положите `pandoc.exe` в эту же папку, тогда устанавливать ничего не нужно.
-3. Запустите `Установить.cmd` — он снимет блокировку «файл из интернета», зарегистрирует программу и покажет диагностику.
-4. Если в диагностике есть ✗ — там же написано, что сделать. Текст окна можно скопировать через Ctrl+C.
+1. Copy the whole folder (at minimum `MdViewer.exe`, `template.html`, `Установить.cmd`).
+2. Install [pandoc](https://pandoc.org/installing.html) — or just drop `pandoc.exe` next to `MdViewer.exe`, then nothing needs installing.
+3. Run `Установить.cmd` — it unblocks the files, registers the program and shows diagnostics.
+4. If diagnostics show ✗, the fix is written right there. The dialog text can be copied with Ctrl+C.
 
-Диагностику можно вызвать в любой момент: `MdViewer.exe /check`. Ошибки пишутся в `%TEMP%\MdViewer\error.log`.
+Errors go to `%TEMP%\MdViewer\error.log`.
 
-## Как устроено
+## How it works
 
-1. `MdViewer.exe` читает файл и отдаёт его [pandoc](https://pandoc.org) — тот превращает Markdown в HTML.
-2. HTML вставляется в шаблон `template.html` и сохраняется в `%TEMP%\MdViewer`, затем открывается в браузере.
-3. Фоновых процессов нет: программа собирает HTML и сразу выходит. Папку и файл можно переносить и переименовывать сразу после открытия. Обновить страницу можно вручную (F5) или открыть файл заново.
+1. `MdViewer.exe` reads the file and hands it to [pandoc](https://pandoc.org), which converts Markdown to HTML.
+2. The HTML is injected into the `template.html` template, saved to `%TEMP%\MdViewer`, and opened in the default browser.
+3. There are no background processes: the program renders the page and exits. Refresh the page manually (F5) or open the file again to see changes.
 
-Подсветка кода, диаграммы и формулы подгружаются из интернета (jsDelivr / cdnjs). Без интернета всё остальное работает, просто код будет без раскраски.
+Code highlighting, diagrams and formulas load from the internet (jsDelivr / cdnjs). Without internet everything else still works, just without code coloring.
+
+## Project structure
+
+```
+MdViewer.cs      program (rendering, registration, diagnostics)
+template.html    page layout and styles
+build.ps1        build script (built-in csc.exe)
+icon.ico         application icon
+Установить.cmd   one-click setup
+```
+
+## License
+
+MIT
